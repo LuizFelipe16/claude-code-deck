@@ -1,0 +1,28 @@
+---
+source: src/ui/tests/draw_test.rs
+expression: terminal.backend()
+---
+"┌ sessions ───────────────────────┐┌ fix-login-redirect ───────────────────────────────────────────┐"
+"│▾ INBOX (3)                      ││blocked                                                        │"
+"│● fix-login-redirect             ││                                                               │"
+"│◐ refactor-intervals             ││waiting: permission prompt                                     │"
+"│✓ copy-pass                      ││                                                               │"
+"│                                 ││intent    fix the login redirect loop                          │"
+"│                                 ││cwd       /Users/dev/projects/web-app                          │"
+"│                                 ││branch    fix/login-redirect                                   │"
+"│                                 ││                                                               │"
+"│                                 ││timeline                                                       │"
+"│                                 ││14:21  ran test suite (4/7 passing)                            │"
+"│                                 ││14:24  blocked on permission prompt                            │"
+"│                                 ││                                                               │"
+"│                                 ││                                                               │"
+"│                                 ││                                                               │"
+"│                                 ││                                                               │"
+"│                                 ││                                                               │"
+"│                                 ││                                                               │"
+"│                                 ││                                                               │"
+"│                                 ││                                                               │"
+"│                                 ││                                                               │"
+"│                                 ││                                                               │"
+"└─────────────────────────────────┘└───────────────────────────────────────────────────────────────┘"
+"rename session: fix-login-redirect█                                                                 "

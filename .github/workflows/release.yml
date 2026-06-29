@@ -1,0 +1,45 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+# Build and publish the macOS .app bundle (and standalone binaries) when a
+# v* tag is pushed. Runs on macOS — the .app and native code are macOS-only.
+jobs:
+  bundle:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build release binaries
+        run: cargo build --release --bins
+
+      - name: Build the .app bundle
+        run: bash scripts/bundle.sh
+
+      - name: Zip the app
+        run: ditto -c -k --keepParent dist/claude-deck.app "claude-deck-${{ github.ref_name }}-macos.app.zip"
+
+      - name: Package the standalone binaries
+        run: |
+          mkdir -p out
+          cp target/release/claude-deck target/release/claude-deck-gui out/
+          tar -C out -czf "claude-deck-${{ github.ref_name }}-macos-bin.tar.gz" claude-deck claude-deck-gui
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            claude-deck-*-macos.app.zip
+            claude-deck-*-macos-bin.tar.gz
+          generate_release_notes: true

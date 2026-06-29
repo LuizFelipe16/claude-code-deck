@@ -1,0 +1,20 @@
+---
+source: src/ui/tests/draw_test.rs
+expression: terminal.backend()
+---
+"┌ sessions ──────────────────┐┌ section ───────────────────────────────────────┐"
+"│▾ INBOX (0)                 ││                                                │"
+"│                            ││                                                │"
+"│                            ││                                                │"
+"│                            ││                                                │"
+"│                            ││                                                │"
+"│                            ││                                                │"
+"│                            ││ section header — Space to fold or unfold · j/k │"
+"│                            ││                     to move                    │"
+"│                            ││                                                │"
+"│                            ││                                                │"
+"│                            ││                                                │"
+"│                            ││                                                │"
+"│                            ││                                                │"
+"└────────────────────────────┘└────────────────────────────────────────────────┘"
+"no sessions          j/k select · ⏎ open · o resume · r rename · ? help · q quit"

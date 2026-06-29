@@ -1,0 +1,28 @@
+---
+source: src/ui/tests/draw_test.rs
+expression: terminal.backend()
+---
+"┌ sessions ───────────────────────┐┌ fix-login-redirect ───────────────────────────────────────────┐"
+"│▾ WORKING TODAY (1)              ││blocked                                                        │"
+"│● fix-login-redirect             ││                                                               │"
+"│▾ WORKING TOMORROW (1)           ││waiting: permission prompt                                     │"
+"│◐ refactor v2                    ││                                                               │"
+"│▾ INBOX (1)                      ││intent    fix the login redirect loop                          │"
+"│✓ copy-pass                      ││cwd       /Users/dev/projects/web-app                          │"
+"│                                 ││branch    fix/login-redirect                                   │"
+"│                                 ││                                                               │"
+"│                                 ││timeline                                                       │"
+"│                                 ││14:21  ran test suite (4/7 passing)                            │"
+"│                                 ││14:24  blocked on permission prompt                            │"
+"│                                 ││                                                               │"
+"│                                 ││                                                               │"
+"│                                 ││                                                               │"
+"│                                 ││                                                               │"
+"│                                 ││                                                               │"
+"│                                 ││                                                               │"
+"│                                 ││                                                               │"
+"│                                 ││                                                               │"
+"│                                 ││                                                               │"
+"│                                 ││                                                               │"
+"└─────────────────────────────────┘└───────────────────────────────────────────────────────────────┘"
+"1 need input · 1 working · 1 done        j/k select · ⏎ open · o resume · r rename · ? help · q quit"

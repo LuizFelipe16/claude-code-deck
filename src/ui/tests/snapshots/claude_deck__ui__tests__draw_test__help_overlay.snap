@@ -1,0 +1,28 @@
+---
+source: src/ui/tests/draw_test.rs
+expression: terminal.backend()
+---
+"┌ sessions ───────────────────────┐┌ fix-login-redirect ───────────────────────────────────────────┐"
+"│▾ INBOX (3)                      ││blocked                                                        │"
+"│● fix-login-redirect             ││                                                               │"
+"│◐ refactor-intervals             ││waiting: permission prompt                                     │"
+"│✓ copy-pass             ┌ help ──────────────────────────────────────────┐                        │"
+"│                        │j/k        select                               │                        │"
+"│                        │J/K        move to section                      │                        │"
+"│                        │s          new section                          │                        │"
+"│                        │e          rename section                       │                        │"
+"│                        │d          delete section                       │                        │"
+"│                        │space      fold / unfold the section at the curs│                        │"
+"│                        │r          rename session                       │                        │"
+"│                        │⏎          open conversation (embedded)         │                        │"
+"│                        │Ctrl-]     exit conversation                    │                        │"
+"│                        │o          resume in new terminal               │                        │"
+"│                        │y          copy session id                      │                        │"
+"│                        │tab        toggle pane                          │                        │"
+"│                        │?          help                                 │                        │"
+"│                        │q          quit                                 │                        │"
+"│                        └────────────────────────────────────────────────┘                        │"
+"│                                 ││                                                               │"
+"│                                 ││                                                               │"
+"└─────────────────────────────────┘└───────────────────────────────────────────────────────────────┘"
+"1 need input · 1 working · 1 done        j/k select · ⏎ open · o resume · r rename · ? help · q quit"
