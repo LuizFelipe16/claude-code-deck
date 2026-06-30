@@ -4,11 +4,10 @@ use crate::gui::{DeckApp, design, embedding, terminal};
 
 /// Renders the open terminal panes as resizable columns and forwards input.
 ///
-/// One pane fills the central area; two panes split it into a left column with
-/// a draggable divider and the remaining right column. Each pane is an
-/// independent terminal keyed by its session: clicking a pane gives it the
-/// keyboard, and a close gesture (← / Ctrl-], or the top-bar Close button)
-/// closes the focused pane.
+/// One pane fills the central area; two or more panes split it into resizable
+/// left columns with draggable dividers and a remaining right column. Each pane
+/// is an independent terminal keyed by its session: clicking a pane gives it
+/// the keyboard, and the sidebar Close button closes the focused pane.
 ///
 /// # Arguments
 ///

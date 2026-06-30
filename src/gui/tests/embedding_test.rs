@@ -21,6 +21,10 @@ fn open_action_adds_when_there_is_room() {
         embedding::open_action(&keys(&["a", "b"]), "c"),
         OpenAction::Add
     );
+    assert_eq!(
+        embedding::open_action(&keys(&["a", "b", "c"]), "d"),
+        OpenAction::Add
+    );
 }
 
 #[test]
@@ -38,7 +42,7 @@ fn open_action_focuses_an_already_open_pane() {
 #[test]
 fn open_action_blocks_when_panes_are_full() {
     assert_eq!(
-        embedding::open_action(&keys(&["a", "b", "c"]), "d"),
+        embedding::open_action(&keys(&["a", "b", "c", "d"]), "e"),
         OpenAction::Block
     );
 }

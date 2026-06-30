@@ -84,8 +84,8 @@ pub(super) fn render(
             }
         }
     }
-    if running && focused && input::forward(ui, session) {
-        close = true;
+    if running && focused {
+        input::forward(ui, session);
     }
     if running && focused && typed_this_frame(ui) {
         *scroll = 0;

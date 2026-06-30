@@ -1,6 +1,6 @@
 use eframe::egui::{Key, Modifiers};
 
-use crate::gui::terminal::input::{closes, key_bytes, paste_bytes, printable};
+use crate::gui::terminal::input::{key_bytes, paste_bytes, printable};
 
 #[test]
 fn shift_tab_sends_back_tab() {
@@ -49,37 +49,4 @@ fn printable_keeps_typed_characters() {
 #[test]
 fn printable_strips_embedded_controls_only() {
     assert_eq!(printable("a\nb\tc"), "abc");
-}
-
-#[test]
-fn plain_left_arrow_closes() {
-    assert!(closes(Key::ArrowLeft, Modifiers::default()));
-}
-
-#[test]
-fn ctrl_close_bracket_closes() {
-    let mods = Modifiers {
-        ctrl: true,
-        ..Default::default()
-    };
-    assert!(closes(Key::CloseBracket, mods));
-}
-
-#[test]
-fn modified_left_arrow_does_not_close() {
-    let mods = Modifiers {
-        shift: true,
-        ..Default::default()
-    };
-    assert!(!closes(Key::ArrowLeft, mods));
-}
-
-#[test]
-fn plain_right_arrow_does_not_close() {
-    assert!(!closes(Key::ArrowRight, Modifiers::default()));
-}
-
-#[test]
-fn plain_esc_does_not_close() {
-    assert!(!closes(Key::Escape, Modifiers::default()));
 }

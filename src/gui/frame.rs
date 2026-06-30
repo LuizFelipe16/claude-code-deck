@@ -3,7 +3,7 @@ use std::sync::atomic::Ordering;
 use eframe::egui::{self, Align, Layout, Margin, RichText, Stroke};
 
 use crate::gui::{
-    DeckApp, create, design, detail, keys, panes, sidebar, status, terminal, widgets,
+    DeckApp, create, design, detail, panes, sidebar, status, terminal, widgets,
 };
 
 /// Builds a panel frame filled with the canvas colour and padded by `margin`.
@@ -34,9 +34,7 @@ impl eframe::App for DeckApp {
         if self.dirty.swap(false, Ordering::SeqCst) {
             self.refresh();
         }
-        keys::handle_board(self, ctx);
-        // No top bar once terminals open — panes reclaim the full height; Close
-        // moves to the sidebar footer and VS Code to the row context menu.
+        // No top bar once terminals open — panes reclaim the full height.
         if self.panes.is_empty() {
             egui::TopBottomPanel::top("bar")
                 .exact_height(52.0)
@@ -50,7 +48,7 @@ impl eframe::App for DeckApp {
             .resizable(true)
             .show(ctx, |ui| {
                 if !self.panes.is_empty() {
-                    egui::TopBottomPanel::bottom("sidebar-close")
+                    egui::TopBottomPanel::bottom("sidebar-footer")
                         .frame(footer_frame())
                         .show_inside(ui, |ui| sidebar_footer(ui, self));
                 }
@@ -116,10 +114,10 @@ fn footer_frame() -> egui::Frame {
     }
 }
 
-/// Renders the sidebar footer shown while terminals are open.
+/// Renders the sidebar footer shown while terminal panes are open.
 ///
-/// A top rule, any transient status hint, and a Close control that exits the
-/// focused pane (also bound to `←` / `Ctrl-]`).
+/// A top rule, any transient status hint, a "+ New session" button, and a
+/// Close control that exits the focused pane.
 ///
 /// # Arguments
 ///
@@ -138,7 +136,9 @@ fn sidebar_footer(ui: &mut egui::Ui, app: &mut DeckApp) {
         );
         ui.add_space(4.0);
     }
-    if widgets::button_full(ui, "\u{2715} Close  (\u{2190})", widgets::Kind::Danger).clicked() {
+    create::button_full(ui, app);
+    ui.add_space(4.0);
+    if widgets::button_full(ui, "\u{2715} Close", widgets::Kind::Danger).clicked() {
         app.request_close_embed = true;
     }
 }

@@ -69,24 +69,16 @@ fn wheel_bytes(up: bool, col: u16, row: u16, sgr: bool) -> Vec<u8> {
 ///
 /// Printable input arrives as egui text or IME-commit events (the latter
 /// carries dead-key composition, e.g. the Brazilian `'`/`"` keys); special
-/// keys and Ctrl combinations are mapped to their control sequences. Close
-/// chords (an
-/// unmodified `Left` to pop back to the board, and the reserved `Ctrl-]`) are
-/// intercepted instead of sent; every other key — including `Esc` — is
-/// forwarded, so `Esc` reaches the agent as its normal interrupt rather than
-/// closing the view.
+/// keys and Ctrl combinations are mapped to their control sequences. Every
+/// key — including `Esc` and arrow keys — is forwarded so the agent receives
+/// its normal signals.
 ///
 /// # Arguments
 ///
 /// * `ui` - The egui ui whose input events are read.
 /// * `session` - The session to write input to.
-///
-/// # Returns
-///
-/// `true` when a close chord was pressed.
-pub(super) fn forward(ui: &egui::Ui, session: &mut EmbeddedSession) -> bool {
+pub(super) fn forward(ui: &egui::Ui, session: &mut EmbeddedSession) {
     let events = ui.input(|i| i.events.clone());
-    let mut close = false;
     for event in events {
         match event {
             egui::Event::Text(text) => {
@@ -115,35 +107,13 @@ pub(super) fn forward(ui: &egui::Ui, session: &mut EmbeddedSession) -> bool {
                 modifiers,
                 ..
             } => {
-                if closes(key, modifiers) {
-                    close = true;
-                } else if let Some(bytes) = key_bytes(key, modifiers) {
+                if let Some(bytes) = key_bytes(key, modifiers) {
                     let _ = session.send(&bytes);
                 }
             }
             _ => {}
         }
     }
-    close
-}
-
-/// Reports whether a key chord closes the terminal instead of being sent.
-///
-/// An unmodified `Left` pops back to the board and the reserved `Ctrl-]` chord
-/// also closes. Neither is forwarded. `Esc` is not a close key, so it stays the
-/// agent's own interrupt; a modified `Left` (e.g. with Shift or Alt) is
-/// forwarded so it still reaches the agent.
-///
-/// # Arguments
-///
-/// * `key` - The pressed key.
-/// * `modifiers` - The active modifiers.
-///
-/// # Returns
-///
-/// `true` when the chord should close the terminal.
-pub(super) fn closes(key: Key, modifiers: Modifiers) -> bool {
-    (modifiers.is_none() && key == Key::ArrowLeft) || (modifiers.ctrl && key == Key::CloseBracket)
 }
 
 /// Strips control characters from a text event before it is forwarded.

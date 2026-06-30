@@ -17,7 +17,6 @@ mod design;
 mod detail;
 mod embedding;
 mod frame;
-mod keys;
 mod live;
 mod native_notify;
 mod nav;
@@ -39,7 +38,7 @@ pub use window::run;
 const TIMELINE_LINES: usize = 12;
 
 /// Maximum number of terminal panes shown side by side.
-const MAX_PANES: usize = 3;
+const MAX_PANES: usize = 4;
 
 /// The desktop application state.
 pub(crate) struct DeckApp {

@@ -82,6 +82,13 @@ pub(super) fn render(ui: &mut egui::Ui, app: &mut DeckApp) {
                                     app.status = crate::gui::open::open_in_vscode(&cwd).err();
                                     ui.close();
                                 }
+                                if ui.button("\u{2715} Remove from board").clicked() {
+                                    app.config.hide(&member.id);
+                                    app.confirm_hide = false;
+                                    app.save();
+                                    app.refresh();
+                                    ui.close();
+                                }
                             });
                         }
                     });
