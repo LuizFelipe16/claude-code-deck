@@ -2,9 +2,7 @@ use std::sync::atomic::Ordering;
 
 use eframe::egui::{self, Align, Layout, Margin, RichText, Stroke};
 
-use crate::gui::{
-    DeckApp, create, design, detail, panes, sidebar, status, terminal, widgets,
-};
+use crate::gui::{DeckApp, create, design, detail, panes, sidebar, status, terminal, widgets};
 
 /// Builds a panel frame filled with the canvas colour and padded by `margin`.
 ///
