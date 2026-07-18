@@ -195,8 +195,42 @@ fn top_bar(ui: &mut egui::Ui, app: &mut DeckApp) {
                     app.notify_icon.as_deref(),
                 );
             }
+            ui.add_space(8.0);
+            voice_test_button(ui, app);
             ui.add_space(12.0);
             status::line(ui, app);
         });
     });
+}
+
+/// Renders the Phase 1 microphone-capture debug control: a toggle button and, while
+/// capturing, a live peak-level readout.
+///
+/// Temporary scaffolding proving `voice::Capture` works end to end; Phase 3 replaces
+/// it with the real toggle hotkey and recording indicator.
+///
+/// # Arguments
+///
+/// * `ui` - The egui ui for the top panel.
+/// * `app` - The application state to read and mutate.
+fn voice_test_button(ui: &mut egui::Ui, app: &mut DeckApp) {
+    if let Some(capture) = &app.voice_capture {
+        let peak = capture.peak();
+        if widgets::button(ui, "\u{23f9} stop", widgets::Kind::Secondary).clicked() {
+            app.voice_capture = None;
+        }
+        ui.add_space(6.0);
+        ui.label(
+            RichText::new(format!("peak {peak:.2}"))
+                .size(design::SIZE_CAPTION)
+                .color(design::INK_MUTED),
+        );
+    } else if widgets::button(ui, "\u{1f399} test", widgets::Kind::Secondary).clicked() {
+        let ctx = app.ctx.clone();
+        let wake = Box::new(move || ctx.request_repaint());
+        match super::voice::Capture::start(wake) {
+            Ok(capture) => app.voice_capture = Some(capture),
+            Err(err) => app.status = Some(format!("could not start capture: {err}")),
+        }
+    }
 }

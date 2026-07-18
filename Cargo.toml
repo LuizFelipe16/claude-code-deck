@@ -52,6 +52,20 @@ objc2-user-notifications = { version = "0.3", features = [
     "UNNotificationTrigger",
     "block2",
 ] }
+objc2-speech = { version = "0.3.2", default-features = false, features = [
+    "SFSpeechRecognizer",
+    "block2",
+] }
+objc2-avf-audio = { version = "0.3.2", default-features = false, features = [
+    "AVAudioEngine",
+    "AVAudioNode",
+    "AVAudioIONode",
+    "AVAudioBuffer",
+    "AVAudioFormat",
+    "AVAudioTypes",
+    "AVAudioTime",
+    "block2",
+] }
 
 [dev-dependencies]
 insta = "1.47.2"
