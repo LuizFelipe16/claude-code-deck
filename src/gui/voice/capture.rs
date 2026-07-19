@@ -1,11 +1,11 @@
 //! Microphone capture via `AVAudioEngine`, producing a Send-safe peak-level reading.
 //!
-//! The tap closure installed in [`Capture::start`] is the shared call site Phase 2
-//! will extend to also feed `SFSpeechAudioBufferRecognitionRequest::appendAudioPCMBuffer`
-//! (see `.plan/prompt-transcription/decisions.md`): the raw `AVAudioPCMBuffer` the tap
-//! receives is only valid for the duration of the call and is not `Send`, so nothing
-//! here ships it across a thread boundary — only the derived `f32` peak crosses to the
-//! UI thread.
+//! The tap closure installed in [`Capture::start`] is the shared call site
+//! `recognize.rs` feeds from (see [`Capture::start`]'s `on_buffer` argument): the raw
+//! `AVAudioPCMBuffer` the tap receives is only valid for the duration of the call and
+//! is not `Send`, so nothing here ships it across a thread boundary — only the derived
+//! `f32` peak crosses to the UI thread, while `on_buffer` is invoked synchronously,
+//! in-place, before the buffer goes out of scope.
 
 use std::panic::catch_unwind;
 use std::ptr::NonNull;
@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use block2::RcBlock;
 use objc2::rc::Retained;
-use objc2_avf_audio::{AVAudioEngine, AVAudioPCMBuffer, AVAudioTime};
+use objc2_avf_audio::{AVAudioEngine, AVAudioInputNode, AVAudioPCMBuffer, AVAudioTime};
 
 /// Sample frames requested per tap callback (roughly 23ms at 44.1kHz).
 const TAP_BUFFER_SIZE: u32 = 1024;
@@ -25,6 +25,7 @@ const TAP_BUFFER_SIZE: u32 = 1024;
 /// `EmbeddedSession`'s kill-on-drop convention.
 pub(crate) struct Capture {
     engine: Retained<AVAudioEngine>,
+    input: Retained<AVAudioInputNode>,
     peak: Arc<AtomicU32>,
 }
 
@@ -40,6 +41,9 @@ impl Capture {
     /// # Arguments
     ///
     /// * `wake` - Called after each captured buffer, to prompt a repaint.
+    /// * `on_buffer` - Called with each captured buffer, from inside the tap block —
+    ///   before this method returns from installing it. Lets a recognizer append the
+    ///   same buffer to its recognition request without a second channel/thread hop.
     ///
     /// # Returns
     ///
@@ -50,7 +54,10 @@ impl Capture {
     /// When the engine is unavailable (unbundled/unsigned process), the input node has
     /// no usable format, or the engine fails to start (denied mic permission, no input
     /// device).
-    pub(crate) fn start(wake: Box<dyn Fn() + Send>) -> Result<Self, String> {
+    pub(crate) fn start(
+        wake: Box<dyn Fn() + Send>,
+        on_buffer: Box<dyn Fn(NonNull<AVAudioPCMBuffer>) + Send>,
+    ) -> Result<Self, String> {
         // SAFETY: `AVAudioEngine::new` has no preconditions beyond the Apple-runtime
         // requirements this module already assumes (main thread, bundled process).
         let engine = catch_unwind(|| unsafe { AVAudioEngine::new() })
@@ -59,13 +66,18 @@ impl Capture {
         let sink = peak.clone();
         // SAFETY: `engine` is a freshly created, uniquely owned `AVAudioEngine`.
         let input = unsafe { engine.inputNode() };
-        // SAFETY: `input` is a valid node owned by `engine`; bus 0 is its sole input bus.
-        let format = unsafe { input.inputFormatForBus(0) };
+        // SAFETY: `input` is a valid node owned by `engine`; bus 0 is its sole input
+        // bus. `outputFormatForBus`, not `inputFormatForBus`, is the hardware capture
+        // format: an input node is a source with no graph-side input of its own —
+        // `inputFormatForBus` on it is meaningless. This mirrors Apple's own
+        // speech-recognition sample code (`inputNode.outputFormat(forBus: 0)`).
+        let format = unsafe { input.outputFormatForBus(0) };
         let tap_block = RcBlock::new(
             move |buffer: NonNull<AVAudioPCMBuffer>, _when: NonNull<AVAudioTime>| {
                 // SAFETY: the tap guarantees `buffer` is valid for the duration of this call.
                 let level = peak_level(unsafe { samples(buffer.as_ref()) });
                 sink.store(level.to_bits(), Ordering::Relaxed);
+                on_buffer(buffer);
                 wake();
             },
         );
@@ -85,7 +97,11 @@ impl Capture {
         match catch_unwind(std::panic::AssertUnwindSafe(|| unsafe {
             engine.startAndReturnError()
         })) {
-            Ok(Ok(())) => Ok(Self { engine, peak }),
+            Ok(Ok(())) => Ok(Self {
+                engine,
+                input,
+                peak,
+            }),
             Ok(Err(err)) => Err(format!("could not start capture: {err}")),
             Err(_) => Err("microphone unavailable".to_string()),
         }
@@ -102,10 +118,17 @@ impl Capture {
 }
 
 impl Drop for Capture {
-    /// Stops the engine so no capture outlives the handle.
+    /// Removes the tap and stops the engine, so no capture outlives the handle.
+    ///
+    /// The tap must be explicitly removed before the engine stops — relying on
+    /// dropping the engine alone to tear it down isn't reliable and can leave the
+    /// microphone in a state where the next `Capture::start` gets no real audio.
     fn drop(&mut self) {
-        // SAFETY: `engine` is valid for the lifetime of `self`.
-        unsafe { self.engine.stop() };
+        // SAFETY: `input` and `engine` are valid for the lifetime of `self`.
+        unsafe {
+            self.input.removeTapOnBus(0);
+            self.engine.stop();
+        }
     }
 }
 

@@ -203,34 +203,58 @@ fn top_bar(ui: &mut egui::Ui, app: &mut DeckApp) {
     });
 }
 
-/// Renders the Phase 1 microphone-capture debug control: a toggle button and, while
-/// capturing, a live peak-level readout.
+/// Renders the microphone-capture-and-recognition debug control: a toggle button,
+/// a live peak-level readout while recording, and the finished transcript (or error)
+/// once the recognizer delivers it.
 ///
-/// Temporary scaffolding proving `voice::Capture` works end to end; Phase 3 replaces
-/// it with the real toggle hotkey and recording indicator.
+/// Temporary scaffolding proving `voice::Session` works end to end; Phase 3 replaces
+/// it with the real toggle hotkey, focus-lock, and recording indicator.
 ///
 /// # Arguments
 ///
 /// * `ui` - The egui ui for the top panel.
 /// * `app` - The application state to read and mutate.
 fn voice_test_button(ui: &mut egui::Ui, app: &mut DeckApp) {
-    if let Some(capture) = &app.voice_capture {
-        let peak = capture.peak();
-        if widgets::button(ui, "\u{23f9} stop", widgets::Kind::Secondary).clicked() {
-            app.voice_capture = None;
+    if let Some(result) = app
+        .voice_session
+        .as_ref()
+        .and_then(super::voice::Session::poll)
+    {
+        app.status = Some(match result {
+            Ok(text) => format!("transcript: {text}"),
+            Err(err) => format!("recognition error: {err}"),
+        });
+        app.voice_session = None;
+    }
+    match &app.voice_session {
+        Some(session) if session.is_capturing() => {
+            let peak = session.peak();
+            if widgets::button(ui, "\u{2715} stop", widgets::Kind::Secondary).clicked() {
+                app.voice_session
+                    .as_mut()
+                    .expect("just matched Some")
+                    .stop();
+            }
+            ui.add_space(6.0);
+            ui.label(
+                RichText::new(format!("peak {peak:.2}"))
+                    .size(design::SIZE_CAPTION)
+                    .color(design::INK_MUTED),
+            );
         }
-        ui.add_space(6.0);
-        ui.label(
-            RichText::new(format!("peak {peak:.2}"))
-                .size(design::SIZE_CAPTION)
-                .color(design::INK_MUTED),
-        );
-    } else if widgets::button(ui, "\u{1f399} test", widgets::Kind::Secondary).clicked() {
-        let ctx = app.ctx.clone();
-        let wake = Box::new(move || ctx.request_repaint());
-        match super::voice::Capture::start(wake) {
-            Ok(capture) => app.voice_capture = Some(capture),
-            Err(err) => app.status = Some(format!("could not start capture: {err}")),
+        Some(_) => {
+            ui.label(
+                RichText::new("transcribing\u{2026}")
+                    .size(design::SIZE_CAPTION)
+                    .color(design::INK_MUTED),
+            );
         }
+        None if widgets::button(ui, "\u{25cf} rec", widgets::Kind::Secondary).clicked() => {
+            match super::voice::Session::start(app.ctx.clone()) {
+                Ok(session) => app.voice_session = Some(session),
+                Err(err) => app.status = Some(format!("could not start capture: {err}")),
+            }
+        }
+        None => {}
     }
 }
