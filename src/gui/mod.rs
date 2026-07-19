@@ -88,6 +88,9 @@ pub(crate) struct DeckApp {
     confirm_hide: bool,
     /// The in-progress (or transcribing) voice recording, started by the record button.
     voice: Option<voice::Recording>,
+    /// Characters of live transcript already typed into `voice`'s pane, so the next
+    /// update knows how much to erase before pasting the revised hypothesis.
+    voice_sent_chars: usize,
 }
 
 impl DeckApp {
@@ -132,6 +135,7 @@ impl DeckApp {
             pending_new: None,
             confirm_hide: false,
             voice: None,
+            voice_sent_chars: 0,
         };
         app.refresh();
         app

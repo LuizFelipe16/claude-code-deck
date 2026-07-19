@@ -2,8 +2,9 @@
 //!
 //! Buffers are appended to the recognition request from the exact same tap-block call
 //! site `capture.rs` installs (see [`Recognizer::append_closure`]) — never relayed
-//! through a second channel/thread hop, matching Apple's own sample-code idiom. Only
-//! the final transcript (or an error) string ever crosses to the UI thread.
+//! through a second channel/thread hop, matching Apple's own sample-code idiom. Every
+//! hypothesis the recognizer produces — partial or final — crosses to the UI thread as
+//! an [`Update`], so the caller can show live, in-progress text.
 
 use std::panic::{self, AssertUnwindSafe};
 use std::ptr::NonNull;
@@ -20,6 +21,21 @@ use objc2_speech::{
     SFSpeechRecognizer,
 };
 
+/// One hypothesis the recognizer has delivered.
+///
+/// `Partial` may arrive many times, revising the hypothesis so far (not necessarily
+/// as a suffix-only append — later words can change too); `Final` and `Error` each
+/// arrive at most once, ending the stream.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Update {
+    /// An in-progress hypothesis; more updates (partial or final) may follow.
+    Partial(String),
+    /// The finished transcript; no further updates follow.
+    Final(String),
+    /// Recognition failed or found nothing; no further updates follow.
+    Error(String),
+}
+
 /// A running on-device recognition task, fed PCM buffers from the microphone tap.
 ///
 /// Dropping cancels the task if it hasn't already finished delivering a result.
@@ -34,9 +50,9 @@ impl Recognizer {
     /// # Arguments
     ///
     /// * `locale_identifier` - e.g. `"pt-BR"` or `"en-US"` (see [`recognizer_locale`]).
-    /// * `result` - Sender the final transcript (`Ok`) or an error message (`Err`) is
-    ///   delivered to, exactly once.
-    /// * `wake` - Called right after a result is sent, to prompt a repaint.
+    /// * `result` - Sender each [`Update`] is delivered to, as the recognizer produces
+    ///   it; a `Final` or `Error` ends the stream.
+    /// * `wake` - Called right after an update is sent, to prompt a repaint.
     ///
     /// # Returns
     ///
@@ -48,7 +64,7 @@ impl Recognizer {
     /// support on-device recognition.
     pub(super) fn start(
         locale_identifier: &str,
-        result: Sender<Result<String, String>>,
+        result: Sender<Update>,
         wake: Box<dyn Fn() + Send>,
     ) -> Result<Self, String> {
         let locale = NSLocale::initWithLocaleIdentifier(
@@ -73,11 +89,14 @@ impl Recognizer {
         // SAFETY: `request` is a valid, freshly constructed instance.
         unsafe {
             request.setRequiresOnDeviceRecognition(true);
-            request.setShouldReportPartialResults(false);
+            request.setShouldReportPartialResults(true);
         }
         let sent = AtomicBool::new(false);
         let handler = RcBlock::new(
             move |res: *mut SFSpeechRecognitionResult, err: *mut NSError| {
+                if sent.load(Ordering::SeqCst) {
+                    return;
+                }
                 // SAFETY: the recognition task guarantees exactly one of `res`/`err`
                 // is non-null and valid for the duration of this call.
                 let (is_final, text) = match unsafe { res.as_ref() } {
@@ -88,15 +107,19 @@ impl Recognizer {
                     None => (false, None),
                 };
                 let error = unsafe { err.as_ref() }.map(|e| e.localizedDescription().to_string());
-                if !should_deliver(is_final, error.is_some()) || sent.swap(true, Ordering::SeqCst) {
-                    return;
-                }
-                let outcome = match (text, error) {
-                    (_, Some(message)) => Err(message),
-                    (Some(text), None) => Ok(text),
-                    (None, None) => Err("no speech detected".to_string()),
+                let update = match classify(is_final, text.is_some(), error.is_some()) {
+                    Outcome::Ignore => return,
+                    Outcome::Error => {
+                        sent.store(true, Ordering::SeqCst);
+                        Update::Error(error.unwrap_or_else(|| "unknown error".to_string()))
+                    }
+                    Outcome::Final => {
+                        sent.store(true, Ordering::SeqCst);
+                        Update::Final(text.unwrap_or_default())
+                    }
+                    Outcome::Partial => Update::Partial(text.unwrap_or_default()),
                 };
-                let _ = result.send(outcome);
+                let _ = result.send(update);
                 wake();
             },
         );
@@ -182,19 +205,39 @@ pub(super) fn recognizer_locale(system_locale: &str) -> &'static str {
     }
 }
 
-/// Decides whether one recognition-task callback invocation should be delivered.
-///
-/// The task's result handler fires once per partial result before the final one; only
-/// the final transcript (or any error) should reach the result channel.
+/// What one recognition-task callback invocation means, as an [`Update`] variant
+/// (without the text payload, so this stays plain-old-data and easy to test).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Outcome {
+    /// Forward as [`Update::Partial`].
+    Partial,
+    /// Forward as [`Update::Final`].
+    Final,
+    /// Forward as [`Update::Error`].
+    Error,
+    /// Nothing usable arrived (no text, no error) — drop this invocation.
+    Ignore,
+}
+
+/// Classifies one recognition-task callback invocation.
 ///
 /// # Arguments
 ///
 /// * `is_final` - Whether this invocation carries the final transcript.
+/// * `has_text` - Whether this invocation carries a (possibly empty) transcript.
 /// * `has_error` - Whether this invocation carries an error.
 ///
 /// # Returns
 ///
-/// `true` when this invocation should be forwarded.
-pub(super) fn should_deliver(is_final: bool, has_error: bool) -> bool {
-    is_final || has_error
+/// The [`Outcome`] this invocation should be forwarded as.
+pub(super) fn classify(is_final: bool, has_text: bool, has_error: bool) -> Outcome {
+    if has_error {
+        Outcome::Error
+    } else if has_text && is_final {
+        Outcome::Final
+    } else if has_text {
+        Outcome::Partial
+    } else {
+        Outcome::Ignore
+    }
 }

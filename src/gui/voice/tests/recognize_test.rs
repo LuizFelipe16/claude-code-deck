@@ -1,4 +1,4 @@
-use crate::gui::voice::recognize::{recognizer_locale, should_deliver};
+use crate::gui::voice::recognize::{Outcome, classify, recognizer_locale};
 
 /// A Brazilian Portuguese system locale picks the pt-BR recognizer.
 #[test]
@@ -25,20 +25,33 @@ fn recognizer_locale_falls_back_on_empty_input() {
     assert_eq!(recognizer_locale(""), "en-US");
 }
 
-/// A final result with no error is delivered.
+/// A final result with text and no error classifies as `Final`.
 #[test]
-fn should_deliver_final_result() {
-    assert!(should_deliver(true, false));
+fn classifies_final_result() {
+    assert_eq!(classify(true, true, false), Outcome::Final);
 }
 
-/// An error is delivered even if it arrives before a final result.
+/// A non-final result with text classifies as `Partial`.
 #[test]
-fn should_deliver_error_even_if_not_final() {
-    assert!(should_deliver(false, true));
+fn classifies_interim_result_as_partial() {
+    assert_eq!(classify(false, true, false), Outcome::Partial);
 }
 
-/// A non-final result with no error (an interim/partial result) is not delivered.
+/// An error classifies as `Error` even if it arrives before a final result.
 #[test]
-fn should_not_deliver_interim_result() {
-    assert!(!should_deliver(false, false));
+fn classifies_error_even_if_not_final() {
+    assert_eq!(classify(false, false, true), Outcome::Error);
+}
+
+/// An error takes priority over text, however unlikely that combination is.
+#[test]
+fn classifies_error_over_text() {
+    assert_eq!(classify(true, true, true), Outcome::Error);
+}
+
+/// No text and no error (regardless of the final flag) has nothing to forward.
+#[test]
+fn classifies_nothing_as_ignore() {
+    assert_eq!(classify(false, false, false), Outcome::Ignore);
+    assert_eq!(classify(true, false, false), Outcome::Ignore);
 }

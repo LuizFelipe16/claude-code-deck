@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use eframe::egui;
 
-use super::Session;
+use super::{Session, Update};
 
 /// How long a recording can run before it auto-stops.
 ///
@@ -72,9 +72,9 @@ impl Recording {
         self.session.peak()
     }
 
-    /// Reads the finished transcript or error, if delivered; see [`Session::poll`].
-    pub(crate) fn poll(&self) -> Option<Result<String, String>> {
-        self.session.poll()
+    /// Reads the next update, if delivered; see [`Session::next_update`].
+    pub(crate) fn next_update(&self) -> Option<Update> {
+        self.session.next_update()
     }
 }
 

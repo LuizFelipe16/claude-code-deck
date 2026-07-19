@@ -2,14 +2,15 @@
 //!
 //! Phase 1 built [`Capture`] (microphone audio via `AVAudioEngine`). Phase 2 added
 //! on-device recognition: [`Session`] combines a `Capture` with a
-//! `recognize::Recognizer` fed from the exact same tap-block call site, and delivers
-//! the finished transcript over a channel. Phase 3 (this module, now) ties a `Session`
-//! to a specific pane as a [`Recording`], with [`toggle_action`] deciding what a click
-//! on the record button should do — see `gui::record` for how that's wired into the
-//! frame loop, and `gui::frame`'s record button for the only visible state (its label
-//! shows the live peak while recording). Every Apple-framework call is guarded the
-//! same way `gui::native_notify` guards notifications, so an unbundled or
-//! unauthorized run is a silent no-op, never a crash.
+//! `recognize::Recognizer` fed from the exact same tap-block call site, streaming each
+//! partial hypothesis and the final transcript over a channel as an [`Update`]. Phase 3
+//! ties a `Session` to a specific pane as a [`Recording`], with [`toggle_action`]
+//! deciding what a click on the record button should do — see `gui::record` for how
+//! updates get typed live into the locked pane as they arrive, and `gui::frame`'s
+//! record button for the only visible recording-state indicator (its label shows the
+//! live peak while recording). Every Apple-framework call is guarded the same way
+//! `gui::native_notify` guards notifications, so an unbundled or unauthorized run is a
+//! silent no-op, never a crash.
 
 mod capture;
 mod recognize;
@@ -29,6 +30,7 @@ use objc2_speech::SFSpeechRecognizer;
 use capture::Capture;
 use recognize::Recognizer;
 
+pub(crate) use recognize::Update;
 pub(crate) use recording::{Recording, ToggleAction, toggle_action};
 
 /// How long to wait for a result after [`Session::stop`] before giving up.
@@ -56,12 +58,12 @@ pub(super) fn init() {
 /// recognizer directly from its audio tap.
 ///
 /// `capture` is `None` once [`Session::stop`] has been called — the engine has
-/// stopped, but the recognizer may still be finishing up; poll [`Session::poll`] for
-/// the transcript it eventually delivers.
+/// stopped, but the recognizer may still be finishing up; poll [`Session::next_update`]
+/// for the partial and final transcripts it delivers as it goes.
 pub(crate) struct Session {
     capture: Option<Capture>,
     recognizer: Recognizer,
-    result: Receiver<Result<String, String>>,
+    updates: Receiver<Update>,
     stopped_at: Option<Instant>,
 }
 
@@ -96,7 +98,7 @@ impl Session {
         Ok(Self {
             capture: Some(capture),
             recognizer,
-            result: rx,
+            updates: rx,
             stopped_at: None,
         })
     }
@@ -112,21 +114,21 @@ impl Session {
         self.stopped_at = Some(Instant::now());
     }
 
-    /// Reads the finished transcript or error, if the recognizer has delivered one.
+    /// Reads the next update (partial hypothesis, final transcript, or error), if the
+    /// recognizer has delivered one since the last call.
     ///
-    /// Once [`RESULT_TIMEOUT`] has passed since [`Session::stop`] with nothing
-    /// delivered, synthesizes a timeout error instead of waiting forever.
+    /// Once [`RESULT_TIMEOUT`] has passed since [`Session::stop`] with no `Final` or
+    /// `Error` delivered, synthesizes a timeout error instead of waiting forever.
     ///
     /// # Returns
     ///
-    /// `Some(Ok(transcript))` or `Some(Err(message))` once delivered (or timed out),
-    /// else `None`.
-    pub(crate) fn poll(&self) -> Option<Result<String, String>> {
-        if let Ok(result) = self.result.try_recv() {
-            return Some(result);
+    /// The next [`Update`], if one has arrived (or the wait timed out), else `None`.
+    pub(crate) fn next_update(&self) -> Option<Update> {
+        if let Ok(update) = self.updates.try_recv() {
+            return Some(update);
         }
         let gave_up = self.stopped_at.is_some_and(|at| timed_out(at.elapsed()));
-        gave_up.then(|| Err("recognition timed out".to_string()))
+        gave_up.then(|| Update::Error("recognition timed out".to_string()))
     }
 
     /// Reports whether the microphone is still capturing.
