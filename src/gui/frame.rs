@@ -2,7 +2,9 @@ use std::sync::atomic::Ordering;
 
 use eframe::egui::{self, Align, Layout, Margin, RichText, Stroke};
 
-use crate::gui::{DeckApp, create, design, detail, panes, sidebar, status, terminal, widgets};
+use crate::gui::{
+    DeckApp, create, design, detail, panes, record, sidebar, status, terminal, widgets,
+};
 
 /// Builds a panel frame filled with the canvas colour and padded by `margin`.
 ///
@@ -32,6 +34,7 @@ impl eframe::App for DeckApp {
         if self.dirty.swap(false, Ordering::SeqCst) {
             self.refresh();
         }
+        record::tick(self);
         // No top bar once terminals open — panes reclaim the full height.
         if self.panes.is_empty() {
             egui::TopBottomPanel::top("bar")
@@ -63,6 +66,13 @@ impl eframe::App for DeckApp {
                 ctx.memory_mut(|m| m.request_focus(terminal::pane_id(&key)));
             }
             self.focus_terminal = false;
+        }
+        // Force-locks focus on the recording pane every frame, overriding any click
+        // elsewhere, for as long as the microphone is capturing.
+        if let Some(recording) = &self.voice
+            && recording.is_capturing()
+        {
+            ctx.memory_mut(|m| m.request_focus(terminal::pane_id(recording.pane())));
         }
         egui::CentralPanel::default()
             .frame(central_frame(!self.panes.is_empty()))
@@ -114,8 +124,8 @@ fn footer_frame() -> egui::Frame {
 
 /// Renders the sidebar footer shown while terminal panes are open.
 ///
-/// A top rule, any transient status hint, a "+ New session" button, and a
-/// Close control that exits the focused pane.
+/// A top rule, any transient status hint, the record button, a "+ New session"
+/// button, and a Close control that exits the focused pane.
 ///
 /// # Arguments
 ///
@@ -134,6 +144,8 @@ fn sidebar_footer(ui: &mut egui::Ui, app: &mut DeckApp) {
         );
         ui.add_space(4.0);
     }
+    record::button(ui, app);
+    ui.add_space(4.0);
     create::button_full(ui, app);
     ui.add_space(4.0);
     if widgets::button_full(ui, "\u{2715} Close", widgets::Kind::Danger).clicked() {

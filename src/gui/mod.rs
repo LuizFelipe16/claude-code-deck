@@ -23,6 +23,7 @@ mod nav;
 mod open;
 mod panes;
 mod pending;
+mod record;
 mod sidebar;
 mod status;
 mod support;
@@ -30,6 +31,7 @@ mod terminal;
 #[cfg(test)]
 mod tests;
 mod theme;
+mod voice;
 mod widgets;
 mod window;
 
@@ -84,6 +86,11 @@ pub(crate) struct DeckApp {
     pending_new: Option<pending::Pending>,
     /// Whether the selected session's "remove from board" is armed to confirm.
     confirm_hide: bool,
+    /// The in-progress (or transcribing) voice recording, started by the record button.
+    voice: Option<voice::Recording>,
+    /// Characters of live transcript already typed into `voice`'s pane, so the next
+    /// update knows how much to erase before pasting the revised hypothesis.
+    voice_sent_chars: usize,
 }
 
 impl DeckApp {
@@ -99,6 +106,7 @@ impl DeckApp {
     fn new(ctx: egui::Context) -> Self {
         theme::apply(&ctx);
         native_notify::init();
+        voice::init();
         let notify_icon = support::install_icon();
         let store = Store::new(Store::default_path());
         let (config, warning) = store.load();
@@ -126,6 +134,8 @@ impl DeckApp {
             scroll_to_selected: false,
             pending_new: None,
             confirm_hide: false,
+            voice: None,
+            voice_sent_chars: 0,
         };
         app.refresh();
         app

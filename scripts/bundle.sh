@@ -33,6 +33,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>LSMinimumSystemVersion</key><string>11.0</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSMicrophoneUsageDescription</key><string>claude-deck uses the microphone to transcribe dictated prompts on-device.</string>
+  <key>NSSpeechRecognitionUsageDescription</key><string>claude-deck uses on-device speech recognition to transcribe dictated prompts.</string>
 </dict>
 </plist>
 PLIST
