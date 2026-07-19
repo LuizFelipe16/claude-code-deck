@@ -13,6 +13,7 @@
 //! silent no-op, never a crash.
 
 mod capture;
+pub(crate) mod permission;
 mod recognize;
 mod recording;
 #[cfg(test)]

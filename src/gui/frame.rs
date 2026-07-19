@@ -144,45 +144,12 @@ fn sidebar_footer(ui: &mut egui::Ui, app: &mut DeckApp) {
         );
         ui.add_space(4.0);
     }
-    voice_record_button(ui, app);
+    record::button(ui, app);
     ui.add_space(4.0);
     create::button_full(ui, app);
     ui.add_space(4.0);
     if widgets::button_full(ui, "\u{2715} Close", widgets::Kind::Danger).clicked() {
         app.request_close_embed = true;
-    }
-}
-
-/// Renders the record button: starts/stops a voice recording targeting the focused
-/// pane. While capturing, the label shows the live peak level instead of static
-/// text; while waiting on the recognizer after a stop, it reads "transcribing…"
-/// and ignores clicks.
-///
-/// # Arguments
-///
-/// * `ui` - The egui ui for the sidebar footer.
-/// * `app` - The application state to read and mutate.
-fn voice_record_button(ui: &mut egui::Ui, app: &mut DeckApp) {
-    let (label, kind, clickable) = match &app.voice {
-        Some(recording) if recording.is_capturing() => (
-            format!("\u{25cf} {:.2} \u{b7} stop", recording.peak()),
-            widgets::Kind::Live,
-            true,
-        ),
-        Some(_) => (
-            "transcribing\u{2026}".to_string(),
-            widgets::Kind::Secondary,
-            false,
-        ),
-        None => (
-            "\u{25cf} record".to_string(),
-            widgets::Kind::Secondary,
-            true,
-        ),
-    };
-    let response = widgets::button_full(ui, &label, kind);
-    if clickable && response.clicked() {
-        record::toggle(ui, app);
     }
 }
 

@@ -1,5 +1,5 @@
-//! Per-frame voice-recording bookkeeping (max-duration auto-stop, live-typing each
-//! update into the target pane) and the record button's click handling.
+//! The record button (rendering + click handling) and per-frame voice-recording
+//! bookkeeping (max-duration auto-stop, live-typing each update into the target pane).
 //!
 //! Every [`voice::Update`] — partial or final — is shown the same way: erase
 //! everything typed for this recording so far, then paste the new hypothesis in full.
@@ -9,7 +9,52 @@
 
 use eframe::egui;
 
-use crate::gui::{DeckApp, terminal, voice};
+use crate::gui::{DeckApp, terminal, voice, widgets};
+
+/// Renders the record button: starts/stops a voice recording targeting the focused
+/// pane. While capturing, the label shows the live peak level instead of static
+/// text; while waiting on the recognizer after a stop, it reads "transcribing…" and
+/// ignores clicks; with mic or speech access denied, it reads "grant access" and
+/// opens System Settings instead of starting.
+///
+/// # Arguments
+///
+/// * `ui` - The egui ui for the sidebar footer.
+/// * `app` - The application state to read and mutate.
+pub(super) fn button(ui: &mut egui::Ui, app: &mut DeckApp) {
+    let (label, kind, clickable) = match &app.voice {
+        Some(recording) if recording.is_capturing() => (
+            format!("\u{25cf} {:.2} \u{b7} stop", recording.peak()),
+            widgets::Kind::Live,
+            true,
+        ),
+        Some(_) => (
+            "transcribing\u{2026}".to_string(),
+            widgets::Kind::Secondary,
+            false,
+        ),
+        None if voice::permission::combine(
+            voice::permission::mic_status(),
+            voice::permission::speech_status(),
+        ) == voice::permission::PermissionState::Denied =>
+        {
+            (
+                "\u{26a0} grant access".to_string(),
+                widgets::Kind::Danger,
+                true,
+            )
+        }
+        None => (
+            "\u{25cf} record".to_string(),
+            widgets::Kind::Secondary,
+            true,
+        ),
+    };
+    let response = widgets::button_full(ui, &label, kind);
+    if clickable && response.clicked() {
+        toggle(ui, app);
+    }
+}
 
 /// Runs one frame's voice-recording bookkeeping: the max-duration auto-stop and
 /// live-typing the latest update into the target pane.
@@ -30,13 +75,23 @@ pub(super) fn tick(app: &mut DeckApp) {
 }
 
 /// Handles a click on the record button: starts a recording targeting the focused
-/// pane, stops the in-progress one, or (with no pane focused) warns.
+/// pane, stops the in-progress one, warns (with no pane focused), or — with mic or
+/// speech access denied — opens the relevant System Settings pane instead of
+/// attempting to start.
 ///
 /// # Arguments
 ///
 /// * `ui` - The egui ui the button was drawn in, for its context.
 /// * `app` - The application state to read and mutate.
-pub(super) fn toggle(ui: &egui::Ui, app: &mut DeckApp) {
+fn toggle(ui: &egui::Ui, app: &mut DeckApp) {
+    if app.voice.is_none() {
+        let mic = voice::permission::mic_status();
+        let speech = voice::permission::speech_status();
+        if voice::permission::combine(mic, speech) == voice::permission::PermissionState::Denied {
+            open_permission_settings(app, mic);
+            return;
+        }
+    }
     match voice::toggle_action(app.voice.is_some(), app.focused_pane.as_deref()) {
         voice::ToggleAction::Start(pane) => match voice::Recording::start(ui.ctx().clone(), pane) {
             Ok(recording) => {
@@ -54,6 +109,36 @@ pub(super) fn toggle(ui: &egui::Ui, app: &mut DeckApp) {
             app.status = Some("no terminal pane focused to record into".to_string());
         }
     }
+}
+
+/// Opens the relevant System Settings privacy pane for a denied permission, and
+/// leaves a status hint either way.
+///
+/// # Arguments
+///
+/// * `app` - The application state to mutate (sets `app.status`).
+/// * `mic` - The microphone's current authorization — if it's the denied one, its
+///   Settings pane is opened; otherwise speech's is (since `combine` already
+///   established at least one of the two is denied).
+fn open_permission_settings(app: &mut DeckApp, mic: voice::permission::Authorization) {
+    let mic_denied = matches!(
+        mic,
+        voice::permission::Authorization::Denied | voice::permission::Authorization::Restricted
+    );
+    let result = if mic_denied {
+        voice::permission::open_microphone_settings()
+    } else {
+        voice::permission::open_speech_settings()
+    };
+    app.status = Some(match result {
+        Ok(()) => {
+            "microphone/speech access is denied — grant it in System Settings, then try again"
+                .to_string()
+        }
+        Err(err) => {
+            format!("microphone/speech access is denied, and System Settings didn't open: {err}")
+        }
+    });
 }
 
 /// Applies the most recent pending update (partial, final, or error) to its target
