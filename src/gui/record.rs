@@ -212,10 +212,12 @@ pub(super) fn is_no_speech_error(message: &str) -> bool {
 
 /// Replaces whatever this recording has typed into a pane so far with `text`.
 ///
-/// Erases exactly what this recording sent last time (never more — so it can only
-/// ever eat its own previously-typed text, not anything the pane already held or the
-/// user typed elsewhere), then pastes `text` in full via the same bracketed-paste
-/// path a real paste uses. Insert only, never auto-submitted.
+/// A no-op when `text` is empty — an empty hypothesis means "nothing new," not
+/// "erase what's shown" (Apple's `Final` can arrive empty even after real partials,
+/// and blindly erasing on that made typed text vanish right on stop). Otherwise
+/// erases exactly what this recording sent last time (never more) and pastes `text`
+/// in full via the same bracketed-paste path a real paste uses. Insert only, never
+/// auto-submitted.
 ///
 /// # Arguments
 ///
@@ -225,9 +227,12 @@ pub(super) fn is_no_speech_error(message: &str) -> bool {
 ///
 /// # Returns
 ///
-/// `true` on success, `false` if the pane's session no longer exists (closed mid
-/// recording), in which case a status message is set instead.
+/// `true` on success (including the empty-text no-op), `false` if the pane's session
+/// no longer exists (closed mid recording).
 fn show_live_text(app: &mut DeckApp, pane: &str, text: &str) -> bool {
+    if text.is_empty() {
+        return true;
+    }
     let Some(session) = app.sessions.get_mut(pane) else {
         app.status = Some("recording pane closed before the transcript arrived".to_string());
         return false;
