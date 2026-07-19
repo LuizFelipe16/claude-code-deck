@@ -150,7 +150,7 @@ pub(super) fn printable(text: &str) -> String {
 /// # Returns
 ///
 /// The bytes to send to the child.
-pub(super) fn paste_bytes(text: &str, bracketed: bool) -> Vec<u8> {
+pub(crate) fn paste_bytes(text: &str, bracketed: bool) -> Vec<u8> {
     let clean = text.replace("\x1b[200~", "").replace("\x1b[201~", "");
     if !bracketed {
         return clean.into_bytes();

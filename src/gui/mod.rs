@@ -23,6 +23,7 @@ mod nav;
 mod open;
 mod panes;
 mod pending;
+mod record;
 mod sidebar;
 mod status;
 mod support;
@@ -85,8 +86,8 @@ pub(crate) struct DeckApp {
     pending_new: Option<pending::Pending>,
     /// Whether the selected session's "remove from board" is armed to confirm.
     confirm_hide: bool,
-    /// A running capture-and-recognition session, started by the debug test button.
-    voice_session: Option<voice::Session>,
+    /// The in-progress (or transcribing) voice recording, started by the record button.
+    voice: Option<voice::Recording>,
 }
 
 impl DeckApp {
@@ -130,7 +131,7 @@ impl DeckApp {
             scroll_to_selected: false,
             pending_new: None,
             confirm_hide: false,
-            voice_session: None,
+            voice: None,
         };
         app.refresh();
         app

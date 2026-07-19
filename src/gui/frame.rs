@@ -2,7 +2,9 @@ use std::sync::atomic::Ordering;
 
 use eframe::egui::{self, Align, Layout, Margin, RichText, Stroke};
 
-use crate::gui::{DeckApp, create, design, detail, panes, sidebar, status, terminal, widgets};
+use crate::gui::{
+    DeckApp, create, design, detail, panes, record, sidebar, status, terminal, widgets,
+};
 
 /// Builds a panel frame filled with the canvas colour and padded by `margin`.
 ///
@@ -32,6 +34,7 @@ impl eframe::App for DeckApp {
         if self.dirty.swap(false, Ordering::SeqCst) {
             self.refresh();
         }
+        record::tick(self);
         // No top bar once terminals open — panes reclaim the full height.
         if self.panes.is_empty() {
             egui::TopBottomPanel::top("bar")
@@ -63,6 +66,13 @@ impl eframe::App for DeckApp {
                 ctx.memory_mut(|m| m.request_focus(terminal::pane_id(&key)));
             }
             self.focus_terminal = false;
+        }
+        // Force-locks focus on the recording pane every frame, overriding any click
+        // elsewhere, for as long as the microphone is capturing.
+        if let Some(recording) = &self.voice
+            && recording.is_capturing()
+        {
+            ctx.memory_mut(|m| m.request_focus(terminal::pane_id(recording.pane())));
         }
         egui::CentralPanel::default()
             .frame(central_frame(!self.panes.is_empty()))
@@ -114,8 +124,8 @@ fn footer_frame() -> egui::Frame {
 
 /// Renders the sidebar footer shown while terminal panes are open.
 ///
-/// A top rule, any transient status hint, a "+ New session" button, and a
-/// Close control that exits the focused pane.
+/// A top rule, any transient status hint, the record button, a "+ New session"
+/// button, and a Close control that exits the focused pane.
 ///
 /// # Arguments
 ///
@@ -134,10 +144,45 @@ fn sidebar_footer(ui: &mut egui::Ui, app: &mut DeckApp) {
         );
         ui.add_space(4.0);
     }
+    voice_record_button(ui, app);
+    ui.add_space(4.0);
     create::button_full(ui, app);
     ui.add_space(4.0);
     if widgets::button_full(ui, "\u{2715} Close", widgets::Kind::Danger).clicked() {
         app.request_close_embed = true;
+    }
+}
+
+/// Renders the record button: starts/stops a voice recording targeting the focused
+/// pane. While capturing, the label shows the live peak level instead of static
+/// text; while waiting on the recognizer after a stop, it reads "transcribing…"
+/// and ignores clicks.
+///
+/// # Arguments
+///
+/// * `ui` - The egui ui for the sidebar footer.
+/// * `app` - The application state to read and mutate.
+fn voice_record_button(ui: &mut egui::Ui, app: &mut DeckApp) {
+    let (label, kind, clickable) = match &app.voice {
+        Some(recording) if recording.is_capturing() => (
+            format!("\u{25cf} {:.2} \u{b7} stop", recording.peak()),
+            widgets::Kind::Live,
+            true,
+        ),
+        Some(_) => (
+            "transcribing\u{2026}".to_string(),
+            widgets::Kind::Secondary,
+            false,
+        ),
+        None => (
+            "\u{25cf} record".to_string(),
+            widgets::Kind::Secondary,
+            true,
+        ),
+    };
+    let response = widgets::button_full(ui, &label, kind);
+    if clickable && response.clicked() {
+        record::toggle(ui, app);
     }
 }
 
@@ -195,66 +240,8 @@ fn top_bar(ui: &mut egui::Ui, app: &mut DeckApp) {
                     app.notify_icon.as_deref(),
                 );
             }
-            ui.add_space(8.0);
-            voice_test_button(ui, app);
             ui.add_space(12.0);
             status::line(ui, app);
         });
     });
-}
-
-/// Renders the microphone-capture-and-recognition debug control: a toggle button,
-/// a live peak-level readout while recording, and the finished transcript (or error)
-/// once the recognizer delivers it.
-///
-/// Temporary scaffolding proving `voice::Session` works end to end; Phase 3 replaces
-/// it with the real toggle hotkey, focus-lock, and recording indicator.
-///
-/// # Arguments
-///
-/// * `ui` - The egui ui for the top panel.
-/// * `app` - The application state to read and mutate.
-fn voice_test_button(ui: &mut egui::Ui, app: &mut DeckApp) {
-    if let Some(result) = app
-        .voice_session
-        .as_ref()
-        .and_then(super::voice::Session::poll)
-    {
-        app.status = Some(match result {
-            Ok(text) => format!("transcript: {text}"),
-            Err(err) => format!("recognition error: {err}"),
-        });
-        app.voice_session = None;
-    }
-    match &app.voice_session {
-        Some(session) if session.is_capturing() => {
-            let peak = session.peak();
-            if widgets::button(ui, "\u{2715} stop", widgets::Kind::Secondary).clicked() {
-                app.voice_session
-                    .as_mut()
-                    .expect("just matched Some")
-                    .stop();
-            }
-            ui.add_space(6.0);
-            ui.label(
-                RichText::new(format!("peak {peak:.2}"))
-                    .size(design::SIZE_CAPTION)
-                    .color(design::INK_MUTED),
-            );
-        }
-        Some(_) => {
-            ui.label(
-                RichText::new("transcribing\u{2026}")
-                    .size(design::SIZE_CAPTION)
-                    .color(design::INK_MUTED),
-            );
-        }
-        None if widgets::button(ui, "\u{25cf} rec", widgets::Kind::Secondary).clicked() => {
-            match super::voice::Session::start(app.ctx.clone()) {
-                Ok(session) => app.voice_session = Some(session),
-                Err(err) => app.status = Some(format!("could not start capture: {err}")),
-            }
-        }
-        None => {}
-    }
 }

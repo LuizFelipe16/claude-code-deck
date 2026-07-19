@@ -13,6 +13,10 @@ pub(super) enum Kind {
     Danger,
     /// Filled failed-red — the armed second click of a destructive action.
     DangerConfirm,
+    /// Transparent with a cyan label and border — an active, non-destructive state
+    /// (e.g. recording in progress). Same outline structure as `Danger`, cyan instead
+    /// of red: this state isn't a warning, so it shouldn't read as one.
+    Live,
 }
 
 /// Paints a label button of the given `kind` and returns its response.
@@ -129,5 +133,14 @@ fn palette(kind: Kind, hovered: bool) -> (Option<Color32>, Option<Color32>, Colo
             (fill, Some(border), design::GLYPH_FAILED)
         }
         Kind::DangerConfirm => (Some(design::GLYPH_FAILED), None, design::CANVAS),
+        Kind::Live => {
+            let fill = hovered.then_some(design::HOVER_UNSEL);
+            let border = if hovered {
+                design::ACCENT_HOVER
+            } else {
+                design::BORDER
+            };
+            (fill, Some(border), design::ACCENT)
+        }
     }
 }

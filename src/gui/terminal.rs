@@ -10,6 +10,8 @@ mod select;
 #[cfg(test)]
 mod tests;
 
+pub(super) use input::paste_bytes;
+
 const FONT_SIZE: f32 = 13.0;
 
 /// Renders the embedded terminal and forwards input to it.

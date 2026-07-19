@@ -1,15 +1,19 @@
 //! Voice capture and on-device speech recognition.
 //!
-//! Phase 1 built [`Capture`] (microphone audio via `AVAudioEngine`). Phase 2 (this
-//! module, now) adds on-device recognition: [`Session`] combines a `Capture` with a
+//! Phase 1 built [`Capture`] (microphone audio via `AVAudioEngine`). Phase 2 added
+//! on-device recognition: [`Session`] combines a `Capture` with a
 //! `recognize::Recognizer` fed from the exact same tap-block call site, and delivers
-//! the finished transcript to the UI thread over a channel. Later phases add the
-//! record/send UI (Phase 3). Every Apple-framework call is guarded the same way
-//! `gui::native_notify` guards notifications, so an unbundled or unauthorized run is a
-//! silent no-op, never a crash.
+//! the finished transcript over a channel. Phase 3 (this module, now) ties a `Session`
+//! to a specific pane as a [`Recording`], with [`toggle_action`] deciding what a click
+//! on the record button should do — see `gui::record` for how that's wired into the
+//! frame loop, and `gui::frame`'s record button for the only visible state (its label
+//! shows the live peak while recording). Every Apple-framework call is guarded the
+//! same way `gui::native_notify` guards notifications, so an unbundled or
+//! unauthorized run is a silent no-op, never a crash.
 
 mod capture;
 mod recognize;
+mod recording;
 #[cfg(test)]
 mod tests;
 
@@ -24,6 +28,8 @@ use objc2_speech::SFSpeechRecognizer;
 
 use capture::Capture;
 use recognize::Recognizer;
+
+pub(crate) use recording::{Recording, ToggleAction, toggle_action};
 
 /// How long to wait for a result after [`Session::stop`] before giving up.
 ///
