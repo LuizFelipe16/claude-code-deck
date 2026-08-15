@@ -106,7 +106,10 @@ Grab the latest build from the
   `claude-deck.app` into `/Applications`.
 - **`claude-deck-<version>-macos-bin.tar.gz`** — the command-line binaries
   (`claude-deck` TUI and `claude-deck-gui`). Extract and move them somewhere on
-  your `PATH`, e.g. `/usr/local/bin`.
+  your `PATH`, e.g. `/usr/local/bin`. Run outside a `.app` bundle this way,
+  `claude-deck-gui` still opens and works, but skips native notification
+  banners (no bundle for macOS to attribute them to) — use the `.app.zip`
+  above if you want those.
 
 The app is ad-hoc signed, not notarized, so macOS blocks it on first launch.
 Either **right-click the app → Open** and confirm once, or clear the quarantine
@@ -123,12 +126,15 @@ Requires a Rust toolchain ([rustup](https://rustup.rs)).
 ```sh
 git clone https://github.com/LuizFelipe16/claude-code-deck.git
 cd claude-deck
-cargo install --path .          # installs both binaries on your PATH
+cargo install --path .          # installs the claude-deck TUI on your PATH
 bash scripts/bundle.sh          # builds dist/claude-deck.app (desktop)
 ```
 
-Run the TUI with `claude-deck`, the GUI with `claude-deck-gui` (or open
-`dist/claude-deck.app` from Finder/Spotlight).
+Run the TUI with `claude-deck`. **Always launch the GUI as the app bundle**
+(`open dist/claude-deck.app`, or from Finder/Spotlight) — a bare
+`claude-deck-gui` binary outside a `.app` (e.g. from `cargo install` or
+`cargo run`) has no bundle for macOS to hand to `UNUserNotificationCenter`
+and exits immediately.
 
 ### Cutting a release (maintainers)
 
