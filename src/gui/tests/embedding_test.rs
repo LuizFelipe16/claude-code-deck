@@ -74,5 +74,8 @@ fn open_error_message_includes_the_full_cause_chain() {
     let err = anyhow::Error::new(io_err).context("spawning command");
     let msg = embedding::open_error_message(&err);
     assert!(msg.contains("spawning command"), "message was: {msg}");
-    assert!(msg.contains("No such file or directory"), "message was: {msg}");
+    assert!(
+        msg.contains("No such file or directory"),
+        "message was: {msg}"
+    );
 }
