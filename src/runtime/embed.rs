@@ -2,7 +2,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use crate::app::{AppState, Mode};
 use crate::embed::encode::encode_key;
-use crate::embed::launch::embed_args;
+use crate::embed::launch::{embed_args, shell_wrap};
 use crate::embed::pty::EmbeddedSession;
 
 /// Opens an embedded `claude --resume` terminal for the selected session.
@@ -26,7 +26,9 @@ pub(super) fn open(app: &mut AppState) -> Option<EmbeddedSession> {
         session.job_short.as_deref(),
         &session.session_id,
     );
-    match EmbeddedSession::spawn("claude", &args, &cwd, 24, 80) {
+    let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".to_string());
+    let (program, shell_args) = shell_wrap(&shell, &args);
+    match EmbeddedSession::spawn(&program, &shell_args, &cwd, 24, 80) {
         Ok(embed) => {
             app.mode = Mode::Embedded;
             Some(embed)

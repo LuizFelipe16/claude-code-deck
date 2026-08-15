@@ -1,4 +1,4 @@
-use crate::embed::launch::{agent_view_args, embed_args};
+use crate::embed::launch::{agent_view_args, embed_args, shell_wrap};
 
 /// A live background agent is attached by its short id, not resumed.
 #[test]
@@ -51,4 +51,32 @@ fn blank_short_resumes() {
 #[test]
 fn new_opens_agent_view() {
     assert_eq!(agent_view_args(), vec!["agents".to_string()]);
+}
+
+#[test]
+fn shell_wrap_runs_claude_through_an_interactive_login_shell() {
+    let (program, shell_args) =
+        shell_wrap("/bin/zsh", &["attach".to_string(), "c8244112".to_string()]);
+    assert_eq!(program, "/bin/zsh");
+    assert_eq!(
+        shell_args,
+        vec![
+            "-i".to_string(),
+            "-l".to_string(),
+            "-c".to_string(),
+            "'claude' 'attach' 'c8244112'".to_string(),
+        ]
+    );
+}
+
+#[test]
+fn shell_wrap_quotes_args_containing_spaces_or_quotes_safely() {
+    let (_, shell_args) = shell_wrap(
+        "/bin/zsh",
+        &["--resume".to_string(), "it's a test".to_string()],
+    );
+    assert_eq!(
+        shell_args[3],
+        "'claude' '--resume' 'it'\\''s a test'".to_string()
+    );
 }

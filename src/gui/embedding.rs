@@ -1,3 +1,4 @@
+use crate::embed::launch::shell_wrap;
 use crate::embed::pty::EmbeddedSession;
 use crate::gui::{DeckApp, MAX_PANES};
 
@@ -90,7 +91,10 @@ pub(super) fn open(app: &mut DeckApp, key: String, args: Vec<String>, cwd: Strin
             if !app.sessions.contains_key(&key) {
                 let ctx = app.ctx.clone();
                 let wake = Box::new(move || ctx.request_repaint());
-                match EmbeddedSession::spawn_with_waker("claude", &args, &cwd, 30, 100, wake) {
+                let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".to_string());
+                let (program, shell_args) = shell_wrap(&shell, &args);
+                match EmbeddedSession::spawn_with_waker(&program, &shell_args, &cwd, 30, 100, wake)
+                {
                     Ok(session) => {
                         app.sessions.insert(key.clone(), session);
                     }

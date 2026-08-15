@@ -104,7 +104,7 @@ pub fn resume_command(session_id: &str) -> String {
 /// # Returns
 ///
 /// The value wrapped in single quotes with embedded quotes escaped.
-fn shell_quote(value: &str) -> String {
+pub(crate) fn shell_quote(value: &str) -> String {
     format!("'{}'", value.replace('\'', "'\\''"))
 }
 

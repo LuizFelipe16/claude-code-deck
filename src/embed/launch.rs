@@ -39,3 +39,37 @@ pub fn embed_args(is_alive: bool, job_short: Option<&str>, session_id: &str) -> 
 pub fn agent_view_args() -> Vec<String> {
     vec!["agents".to_string()]
 }
+
+/// Wraps a `claude` invocation to run through the user's interactive login shell.
+///
+/// Shell functions, aliases, and version-manager shims for `claude` only exist
+/// inside an interactive login shell (e.g., defined in `.zshrc` or `.bashrc`).
+/// Directly exec'ing `claude` as a bare program bypasses the shell and fails to
+/// find such definitions. This function wraps the command in `$SHELL -i -l -c
+/// "..."`, reproducing what opening a real Terminal window already does.
+///
+/// # Arguments
+///
+/// * `shell` - The user's shell (typically from `$SHELL`).
+/// * `args` - The arguments to pass after `claude`.
+///
+/// # Returns
+///
+/// A tuple of (program to exec, shell argument vector) that runs `claude` with
+/// the given args through an interactive login shell.
+pub fn shell_wrap(shell: &str, args: &[String]) -> (String, Vec<String>) {
+    let command = std::iter::once("claude")
+        .chain(args.iter().map(String::as_str))
+        .map(crate::actions::resume::shell_quote)
+        .collect::<Vec<_>>()
+        .join(" ");
+    (
+        shell.to_string(),
+        vec![
+            "-i".to_string(),
+            "-l".to_string(),
+            "-c".to_string(),
+            command,
+        ],
+    )
+}
