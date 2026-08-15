@@ -47,6 +47,22 @@ pub(super) fn drop_pane(panes: &mut Vec<String>, key: &str) -> Option<String> {
     panes.last().cloned()
 }
 
+/// Formats an anyhow::Error with the full cause chain for display.
+///
+/// The alternate Display format `{:#}` ensures that anyhow prints the entire
+/// cause chain joined by ": ", not just the outermost context message.
+///
+/// # Arguments
+///
+/// * `err` - The error whose cause chain to format.
+///
+/// # Returns
+///
+/// A user-facing error message with prefix and full cause chain.
+pub(super) fn open_error_message(err: &anyhow::Error) -> String {
+    format!("could not open: {err:#}")
+}
+
 /// Opens session `key` into a pane, spawning it if it isn't alive yet.
 ///
 /// If the session is already shown it just takes focus; if there's room a new
@@ -79,7 +95,7 @@ pub(super) fn open(app: &mut DeckApp, key: String, args: Vec<String>, cwd: Strin
                         app.sessions.insert(key.clone(), session);
                     }
                     Err(err) => {
-                        app.status = Some(format!("could not open: {err}"));
+                        app.status = Some(open_error_message(&err));
                         return;
                     }
                 }

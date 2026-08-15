@@ -67,3 +67,12 @@ fn drop_pane_of_the_last_pane_yields_no_focus() {
     assert_eq!(embedding::drop_pane(&mut panes, "a"), None);
     assert!(panes.is_empty());
 }
+
+#[test]
+fn open_error_message_includes_the_full_cause_chain() {
+    let io_err = std::io::Error::new(std::io::ErrorKind::NotFound, "No such file or directory");
+    let err = anyhow::Error::new(io_err).context("spawning command");
+    let msg = embedding::open_error_message(&err);
+    assert!(msg.contains("spawning command"), "message was: {msg}");
+    assert!(msg.contains("No such file or directory"), "message was: {msg}");
+}
