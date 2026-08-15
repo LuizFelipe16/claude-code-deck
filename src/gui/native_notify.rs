@@ -1,4 +1,5 @@
 use std::panic::catch_unwind;
+use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use objc2::rc::Retained;
@@ -9,6 +10,8 @@ use objc2_user_notifications::{
 };
 
 mod delegate;
+#[cfg(test)]
+mod tests;
 
 /// Supplies unique identifiers for each posted notification request.
 ///
@@ -17,13 +20,51 @@ mod delegate;
 /// that may be unavailable, while still guaranteeing uniqueness per process.
 static NEXT_ID: AtomicUsize = AtomicUsize::new(0);
 
+/// Returns whether `exe_path` sits inside a real macOS `.app` bundle.
+///
+/// `UNUserNotificationCenter.currentNotificationCenter` throws an
+/// Objective-C exception — not a Rust panic — when the process has no
+/// bundle backing it, so `catch_unwind` around that call cannot stop the
+/// crash. Checking the executable's path shape ahead of time (the layout
+/// `scripts/bundle.sh` produces: `<Name>.app/Contents/MacOS/<binary>`) lets
+/// callers skip the call entirely for a bare `cargo install`/`cargo run`
+/// binary instead of relying on an unwind that never happens.
+///
+/// # Arguments
+///
+/// * `exe_path` - The current process's executable path.
+///
+/// # Returns
+///
+/// `true` when `exe_path` is under `<Name>.app/Contents/MacOS/`.
+pub(super) fn looks_bundled(exe_path: &Path) -> bool {
+    let mut components = exe_path.components();
+    components.next_back();
+    let is_macos = components
+        .next_back()
+        .is_some_and(|c| c.as_os_str() == "MacOS");
+    let is_contents = components
+        .next_back()
+        .is_some_and(|c| c.as_os_str() == "Contents");
+    let is_app = components
+        .next_back()
+        .and_then(|c| c.as_os_str().to_str())
+        .is_some_and(|name| name.ends_with(".app"));
+    is_macos && is_contents && is_app
+}
+
 /// Returns the shared notification center, or `None` when unavailable.
 ///
-/// `currentNotificationCenter` panics when the process is not a registered
-/// app bundle. The bundled app is the happy path, but this guards the
-/// unbundled case (tests, dev runs) so a failure is a silent no-op rather
-/// than a crash.
+/// Skips the call entirely when the process isn't running from inside a
+/// `.app` bundle (see [`looks_bundled`]); `catch_unwind` remains as
+/// defense-in-depth for any other failure the framework can raise.
 fn center() -> Option<Retained<UNUserNotificationCenter>> {
+    let bundled = std::env::current_exe()
+        .ok()
+        .is_some_and(|exe| looks_bundled(&exe));
+    if !bundled {
+        return None;
+    }
     catch_unwind(UNUserNotificationCenter::currentNotificationCenter).ok()
 }
 
