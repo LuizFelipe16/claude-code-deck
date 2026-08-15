@@ -12,11 +12,11 @@ phase statuses in those files honest.
 
 ## Toolchain
 
-Rust lives on the SSD, not the default `~/.cargo`. Prefix cargo commands with:
-
-```sh
-export RUSTUP_HOME=/Volumes/ssd/rust/rustup CARGO_HOME=/Volumes/ssd/rust/cargo PATH=/Volumes/ssd/rust/cargo/bin:$PATH
-```
+Use whatever `cargo` is already on `PATH`. If your Rust toolchain lives
+somewhere other than the default `~/.cargo` (e.g. a separate volume/drive),
+export `RUSTUP_HOME`/`CARGO_HOME`/`PATH` to match your own setup before
+running the commands below — that's a per-machine convention, not something
+this repo assumes.
 
 ## Commands
 
